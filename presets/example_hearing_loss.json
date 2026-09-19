@@ -1,0 +1,31 @@
+{
+  "tinnitus_hz": 6000.0,
+  "duration_s": 3600.0,
+  "level_dbfs": -20.0,
+  "method": "enclosing",
+  "overlap": 0.0,
+  "tinnitus_overlap": 0.0,
+  "custom_ratios": [],
+  "audiogram": {
+    "left":  {"500": 5, "1000": 5, "2000": 15, "4000": 35, "6000": 45, "8000": 50},
+    "right": {"500": 5, "1000": 5, "2000": 15, "4000": 35, "6000": 45, "8000": 50}
+  },
+  "cycle_rate_hz": 1.5,
+  "tone_ms": null,
+  "ramp_ms": 10.0,
+  "cycles_on": 3,
+  "cycles_off": 2,
+  "randomize": true,
+  "no_repeat_order": true,
+  "jitter_ms": 0.0,
+  "seed": null,
+  "hl_compensation": 1.0,
+  "equal_loudness": true,
+  "phon": 40.0,
+  "tone_trim_db": [],
+  "sample_rate": 44100,
+  "channels": "stereo",
+  "independent_ears": false,
+  "mp3_bitrate": 192,
+  "fade_s": 1.0
+}
