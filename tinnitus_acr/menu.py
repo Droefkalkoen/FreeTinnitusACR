@@ -8,6 +8,7 @@ from typing import Callable, List, Optional, Tuple
 
 from .params import Params, Audiogram, parse_audiogram, format_audiogram, METHODS, CHANNEL_MODES
 from .cli import parse_duration, format_duration, default_filename, generate
+from .soundscape_params import PRESETS, PRESET_DESCRIPTIONS, preset as soundscape_preset
 
 
 def _ask(prompt: str, default: Optional[str] = None) -> str:
@@ -60,6 +61,9 @@ def _summary_line(p: Params) -> str:
         p.validate()
         s = build_ear_setups(p)["left"]
         freqs = ", ".join(f"{f:.0f}" for f in s.plan.frequencies)
+        if p.mode == "soundscape":
+            insts = ", ".join(i.kind for i in p.soundscape.instruments if i.enabled) or "no instruments"
+            return f"Soundscape ({insts}; {p.soundscape.noise.color} noise) on CR pitches {freqs} Hz"
         return f"CR tones: {freqs} Hz  ({p.method})"
     except ValueError as e:
         return f"!! invalid settings: {e}"
@@ -228,6 +232,9 @@ def run_menu() -> int:
             print("  7. Show tone plan and levels")
             print("  8. Advanced settings")
             print("  9. Save preset      0. Load preset")
+            print(f"  m. Mode: {'musical soundscape' if p.mode == 'soundscape' else 'classic aCR tones'}"
+                  f"{'' if p.mode == 'classic' else ' (choose a preset)'}")
+            print("  g. Open the graphical interface")
             print("  q. Quit")
             c = _ask("Choose").lower()
             if c == "1":
@@ -247,9 +254,9 @@ def run_menu() -> int:
                 p.level_dbfs = _ask_float("Peak level (dBFS)", p.level_dbfs, -80, 0)
             elif c == "5":
                 p.validate()
-                from .synth import PatternSynth
+                from .soundscape import make_synth
                 from .player import play
-                synth = PatternSynth(p)
+                synth = make_synth(p)
                 print("Playing... press Ctrl-C to stop.")
                 try:
                     play(synth, None if live else 30.0)
@@ -257,13 +264,13 @@ def run_menu() -> int:
                     print()
             elif c == "6":
                 p.validate()
-                from .synth import PatternSynth
-                print(PatternSynth(p).summary())
+                from .soundscape import make_synth
+                print(make_synth(p).summary())
                 generate(p, out)
             elif c == "7":
                 p.validate()
-                from .synth import PatternSynth
-                print(PatternSynth(p).summary())
+                from .soundscape import make_synth
+                print(make_synth(p).summary())
             elif c == "8":
                 advanced_menu(p)
             elif c == "9":
@@ -277,6 +284,23 @@ def run_menu() -> int:
                     print(f"  loaded {f}")
                 else:
                     print("  file not found")
+            elif c == "m":
+                print("  Modes: classic = the pure aCR tones; soundscape = the same CR pitches played")
+                print("  by singing bowls, bells and wind chimes over shaped, breathing noise.")
+                mode = _ask_choice("  Mode", ("classic", "soundscape"),
+                                   "classic" if p.mode == "soundscape" else "soundscape")
+                p.mode = mode
+                if mode == "soundscape":
+                    for name, desc in PRESET_DESCRIPTIONS.items():
+                        print(f"    {name:<8} {desc}")
+                    name = _ask_choice("  Preset", tuple(PRESETS), "zen")
+                    p.soundscape = soundscape_preset(name)
+                    print("  Every detail (instruments, noise, reverb) can be tuned live in the GUI (g)")
+                    print("  or in the JSON preset file (option 9).")
+                out_name = None
+            elif c == "g":
+                from .gui import run_gui
+                run_gui(p)
             elif c in ("q", "quit", "exit"):
                 return 0
         except ValueError as e:

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tinnitus-acr"
-version = "0.1.0"
-description = "Acoustic coordinated reset (aCR) tinnitus pattern generator with ERB-based tone spacing (Tass et al. 2019)"
+version = "0.2.0"
+description = "Acoustic coordinated reset (aCR) tinnitus pattern generator with ERB-based tone spacing (Tass et al. 2019), a musical soundscape mode and a GUI"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
@@ -17,6 +17,9 @@ dev = ["pytest"]
 
 [project.scripts]
 acr = "tinnitus_acr.cli:main"
+
+[project.gui-scripts]
+acr-gui = "tinnitus_acr.cli:main_gui"
 
 [tool.setuptools]
 packages = ["tinnitus_acr"]

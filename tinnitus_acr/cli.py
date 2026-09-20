@@ -4,6 +4,8 @@
     acr generate -t 6000 -d 1h -o acr.mp3
     acr play -t 6000
     acr info -t 6000 --audiogram "2000:10,4000:30,8000:45"
+    acr generate -t 6000 -d 1h --soundscape zen      musical soundscape mode
+    acr gui                                          graphical interface
 """
 from __future__ import annotations
 
@@ -16,6 +18,9 @@ from typing import List, Optional
 
 from . import __version__
 from .params import Params, Audiogram, parse_audiogram, METHODS, CHANNEL_MODES
+from .soundscape_params import PRESET_DESCRIPTIONS, RHYTHMS, preset as soundscape_preset
+from .instruments import INSTRUMENT_KINDS
+from .noise import NOISE_COLORS, NOISE_BANDS
 
 
 # ---------------------------------------------------------------------------
@@ -53,6 +58,8 @@ def format_duration(seconds: float) -> str:
 
 
 def default_filename(p: Params, ext: str = "mp3") -> str:
+    if p.mode == "soundscape":
+        return f"soundscape_{p.tinnitus_hz:g}Hz_{format_duration(p.duration_s)}.{ext}"
     return f"acr_{p.tinnitus_hz:g}Hz_{p.method}_{format_duration(p.duration_s)}.{ext}"
 
 
@@ -115,6 +122,41 @@ def add_common_args(ap: argparse.ArgumentParser, need_duration: bool = True) -> 
     o.add_argument("--bitrate", type=int, help="MP3 bitrate in kbit/s (default 192)")
     o.add_argument("--fade", type=float, metavar="S", help="fade in/out in seconds (default 1)")
 
+    sc = ap.add_argument_group("soundscape mode (bowls, bells, chimes and shaped noise)")
+    sc.add_argument("-s", "--soundscape", nargs="?", const="zen", metavar="PRESET",
+                    help="musical soundscape instead of pure tones; optional preset: "
+                         + "; ".join(f"{k}: {v.rstrip('.').lower()}" for k, v in PRESET_DESCRIPTIONS.items()))
+    sc.add_argument("--rhythm", choices=RHYTHMS,
+                    help="cr = strikes follow the aCR pattern (default), free = random strikes")
+    sc.add_argument("--rate", type=float, metavar="PER_MIN",
+                    help="strikes per minute at incidence 1 (free rhythm, default 24)")
+    sc.add_argument("--evolution", type=float, metavar="0-1",
+                    help="how strongly instruments come and go over time (default 0.7)")
+    sc.add_argument("--evolution-period", type=float, metavar="S",
+                    help="typical time in seconds of the coming and going (default 180)")
+    sc.add_argument("--snap-scale", action="store_true",
+                    help="snap instrument pitches to a pentatonic scale")
+    sc.add_argument("--tone-blend", type=float, metavar="DB",
+                    help="blend in the pure aCR tones at this relative level (e.g. -12)")
+    sc.add_argument("--instruments", metavar="KIND[:INCIDENCE[:LEVEL_DB[:OCTAVE]]],..",
+                    help="replace the preset's instruments, e.g. bowl:0.2:0:-2,chime:0.5:-6:0 "
+                         f"(kinds: {', '.join(INSTRUMENT_KINDS)})")
+    sc.add_argument("--sample", metavar="FILE:ROOT_HZ",
+                    help="use your own one-shot WAV as a 'sample' instrument (root pitch in Hz)")
+    sc.add_argument("--noise", choices=NOISE_COLORS, help="noise colour (default per preset)")
+    sc.add_argument("--noise-level", type=float, metavar="DB", help="noise RMS level relative to master")
+    sc.add_argument("--noise-band", choices=NOISE_BANDS,
+                    help="full, band (around the tinnitus frequency) or notch")
+    sc.add_argument("--noise-center", type=float, metavar="HZ",
+                    help="band/notch centre (default: tinnitus frequency)")
+    sc.add_argument("--noise-width", type=float, metavar="OCT", help="band/notch width in octaves")
+    sc.add_argument("--swell", type=float, metavar="DB", help="noise level swell depth in +- dB")
+    sc.add_argument("--swell-oct", type=float, metavar="OCT", help="band-centre swell depth in +- octaves")
+    sc.add_argument("--swell-period", type=float, metavar="S", help="typical swell period in seconds")
+    sc.add_argument("--reverb", type=float, metavar="MIX", help="reverb mix 0..1")
+    sc.add_argument("--reverb-time", type=float, metavar="S", help="reverb time (RT60) in seconds")
+    sc.add_argument("--reverb-damping", type=float, metavar="0-1", help="high-frequency damping")
+
 
 def params_from_args(args: argparse.Namespace) -> Params:
     p = Params.load(args.preset) if getattr(args, "preset", None) else Params()
@@ -151,7 +193,68 @@ def params_from_args(args: argparse.Namespace) -> Params:
         p.tone_trim_db = [float(x) for x in args.trim.split(",")]
     if getattr(args, "independent_ears", False):
         p.independent_ears = True
+    apply_soundscape_args(p, args)
     return p
+
+
+def parse_instruments(text: str):
+    """``bowl:0.2:0:-2,chime:0.5:-6`` -> list of InstrumentParams."""
+    from .soundscape_params import InstrumentParams
+    out = []
+    for item in text.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        parts = item.split(":")
+        ip = InstrumentParams.for_kind(parts[0].strip())
+        if len(parts) > 1 and parts[1]:
+            ip.incidence = float(parts[1])
+        if len(parts) > 2 and parts[2]:
+            ip.level_db = float(parts[2])
+        if len(parts) > 3 and parts[3]:
+            ip.octave = int(parts[3])
+        out.append(ip)
+    return out
+
+
+def apply_soundscape_args(p: Params, args: argparse.Namespace) -> None:
+    from .soundscape_params import InstrumentParams
+    sc_preset = getattr(args, "soundscape", None)
+    if sc_preset:
+        p.mode = "soundscape"
+        p.soundscape = soundscape_preset(sc_preset)
+    s = p.soundscape
+    simple = {"rhythm": "rhythm", "rate": "free_rate_per_min", "evolution": "evolution",
+              "evolution_period": "evolution_period_s", "tone_blend": "tone_level_db"}
+    for arg, attr in simple.items():
+        v = getattr(args, arg, None)
+        if v is not None:
+            setattr(s, attr, v)
+    if getattr(args, "snap_scale", False):
+        s.snap_to_scale = True
+    if getattr(args, "instruments", None):
+        s.instruments = parse_instruments(args.instruments)
+    if getattr(args, "sample", None):
+        path, _, root = args.sample.rpartition(":")
+        if not path:
+            path, root = root, "440"
+        s.instruments.append(InstrumentParams.for_kind("sample", sample_path=path,
+                                                       sample_root_hz=float(root)))
+    noise = {"noise": "color", "noise_level": "level_db", "noise_band": "band",
+             "noise_center": "center_hz", "noise_width": "width_oct", "swell": "swell_db",
+             "swell_oct": "swell_oct", "swell_period": "swell_period_s"}
+    for arg, attr in noise.items():
+        v = getattr(args, arg, None)
+        if v is not None:
+            setattr(s.noise, attr, v)
+    rev = {"reverb": "mix", "reverb_time": "time_s", "reverb_damping": "damping"}
+    for arg, attr in rev.items():
+        v = getattr(args, arg, None)
+        if v is not None:
+            setattr(s.reverb, attr, v)
+    if any(getattr(args, a, None) is not None for a in list(simple) + list(noise) + list(rev)
+           + ["instruments", "sample"]) or getattr(args, "snap_scale", False):
+        p.mode = "soundscape"
 
 
 # ---------------------------------------------------------------------------
@@ -177,19 +280,30 @@ class _Progress:
         sys.stderr.flush()
 
 
-def generate(p: Params, out: str | Path, quiet: bool = False) -> Path:
-    from .synth import PatternSynth
+def generate(p: Params, out: str | Path, quiet: bool = False, progress=None,
+             stop_event=None) -> Path:
+    from .soundscape import make_synth
     from .export import write_audio
 
-    synth = PatternSynth(p)
+    synth = make_synth(p)
     total = int(round(p.duration_s * p.sample_rate))
-    prog = None if quiet else _Progress(f"Writing {Path(out).name}")
-    path = write_audio(out, synth.blocks(p.duration_s), p.sample_rate, synth.n_channels,
+    prog = progress if progress is not None else (None if quiet else _Progress(f"Writing {Path(out).name}"))
+    blocks = synth.blocks(p.duration_s)
+    if stop_event is not None:
+        blocks = _until_stopped(blocks, stop_event)
+    path = write_audio(out, blocks, p.sample_rate, synth.n_channels,
                        p.mp3_bitrate, total, prog)
     if not quiet:
         size = path.stat().st_size / 1e6
         print(f"Done: {path}  ({size:.1f} MB, {format_duration(p.duration_s)})")
     return path
+
+
+def _until_stopped(blocks, stop_event):
+    for b in blocks:
+        if stop_event.is_set():
+            return
+        yield b
 
 
 def cmd_generate(args) -> int:
@@ -198,9 +312,9 @@ def cmd_generate(args) -> int:
     out = args.output or default_filename(p, "mp3")
     if args.save_preset:
         p.save(args.save_preset)
-    from .synth import PatternSynth
+    from .soundscape import make_synth
     if not args.quiet:
-        print(PatternSynth(p).summary())
+        print(make_synth(p).summary())
         print()
     generate(p, out, quiet=args.quiet)
     return 0
@@ -213,9 +327,9 @@ def cmd_play(args) -> int:
     p.validate()
     if args.save_preset:
         p.save(args.save_preset)
-    from .synth import PatternSynth
+    from .soundscape import make_synth
     from .player import play
-    synth = PatternSynth(p)
+    synth = make_synth(p)
     print(synth.summary())
     print()
     print(f"Playing for {format_duration(p.duration_s)} - press Ctrl-C to stop.")
@@ -226,8 +340,8 @@ def cmd_play(args) -> int:
 def cmd_info(args) -> int:
     p = params_from_args(args)
     p.validate()
-    from .synth import PatternSynth
-    print(PatternSynth(p).summary())
+    from .soundscape import make_synth
+    print(make_synth(p).summary())
     if args.save_preset:
         p.save(args.save_preset)
     return 0
@@ -256,8 +370,21 @@ def build_parser() -> argparse.ArgumentParser:
     add_common_args(inf)
     inf.set_defaults(func=cmd_info)
 
-    sub.add_parser("menu", help="interactive menu").set_defaults(func=None)
+    sub.add_parser("menu", help="interactive text menu").set_defaults(func=None)
+
+    gui = sub.add_parser("gui", help="graphical user interface")
+    gui.add_argument("-p", "--preset", metavar="FILE", help="load settings from a JSON preset")
+    gui.add_argument("-t", "--tinnitus", type=float, metavar="HZ", help="tinnitus frequency in Hz")
+    gui.set_defaults(func=cmd_gui)
     return ap
+
+
+def cmd_gui(args) -> int:
+    from .gui import run_gui
+    p = Params.load(args.preset) if args.preset else Params()
+    if args.tinnitus:
+        p.tinnitus_hz = args.tinnitus
+    return run_gui(p)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -276,6 +403,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     except KeyboardInterrupt:
         print()
         return 130
+
+
+def main_gui() -> int:
+    """Entry point of the ``acr-gui`` command."""
+    return main(["gui"] + sys.argv[1:])
 
 
 if __name__ == "__main__":  # pragma: no cover

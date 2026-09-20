@@ -14,13 +14,26 @@ of any length, using the perceptually relevant, ERB-based tone spacing from
 > tinnitus, get a proper audiogram and pitch match, and keep the volume low.
 > Stop if the sounds are unpleasant or your tinnitus gets worse.
 
+Two modes share the same CR tone plan:
+
+* **Classic aCR** - the pure-tone protocol of the clinical studies.
+* **Musical soundscape** - the same CR pitches played by singing bowls,
+  crystal bowls, temple bells and wind chimes in a reverberant hall, over
+  pink/brown noise that is shaped around your tinnitus frequency and slowly
+  swells like waves or wind. Instruments come and go like an ever-evolving
+  generative track, and every knob can be turned while it plays.
+
+Both are available from a **GUI**, an interactive text menu and the command
+line.
+
 ## Quick start
 
 ```bash
 pip install .            # numpy + lameenc (MP3 encoder) are installed automatically
 pip install sounddevice  # optional: live playback (Linux also: sudo apt install libportaudio2)
 
-acr                      # interactive menu - just enter your tinnitus frequency
+acr gui                  # graphical interface (or: acr-gui)
+acr                      # interactive text menu - just enter your tinnitus frequency
 ```
 
 Or straight from the command line:
@@ -30,10 +43,15 @@ acr generate -t 6000 -d 1h                 # 1 hour MP3, tinnitus at 6 kHz
 acr generate -t 6000 -d 30m -o acr.wav     # WAV instead
 acr play -t 6000                           # play live (Ctrl-C stops)
 acr info -t 6000                           # just show the tone plan and levels
+
+acr generate -t 6000 -d 1h --soundscape    # 1 hour musical soundscape ("zen" preset)
+acr play -t 6000 -s chimes                 # wind chimes in gusts, live
+acr info -t 6000 -s temple                 # show what the soundscape would do
 ```
 
 `python -m tinnitus_acr ...` works the same if the `acr` command is not on
-your PATH.
+your PATH. The GUI needs tkinter, which ships with Python on Windows and
+macOS; on Debian/Ubuntu install it with `sudo apt install python3-tk`.
 
 ## What it generates
 
@@ -105,6 +123,108 @@ dBFS (`-l -20` by default). Relative levels combine:
 Set your player volume so the tones are soft but clearly audible, roughly as
 loud as your tinnitus or a little quieter.
 
+## Graphical interface
+
+`acr gui` opens a window with the tinnitus frequency, the mode switch, a
+Play/Stop button and the master level at the top, and three tabs:
+
+* **Soundscape** - preset chooser, rhythm and evolution, background noise,
+  reverb, and one live row per instrument (on/off, level, incidence, octave,
+  decay, brightness, stereo spread, gusts). Everything in this tab changes the
+  sound *while it plays*.
+* **Classic aCR** - the tone spacing, audiogram, timing and level settings of
+  the classic protocol, and the tone plan table. Changes restart playback a
+  moment after the last edit.
+* **Export file** - duration, file name, bitrate and fade; renders the current
+  mode in the background with a progress bar.
+
+`File > Save/Load settings` stores everything (both modes) as a JSON preset,
+the same format as the command line `--preset` / `--save-preset`.
+
+![GUI, soundscape tab](docs/gui_soundscape.png)
+
+## Musical soundscape mode
+
+The soundscape keeps the *therapeutic skeleton* of aCR - the four (or five)
+ERB-spaced CR pitches around the tinnitus frequency and, by default, the
+1.5 Hz / 3 ON / 2 OFF timing with random tone order - but replaces the pure
+tones with pleasant, physically modelled instruments:
+
+| Instrument | Model | Default octave | Character |
+|---|---|---|---|
+| `bowl` | Tibetan singing bowl: partials 1 : 2.68 : 4.9 : 7.8 : 11.2, each a beating doublet, 28 s decay | -2 | warm, shimmering |
+| `crystal` | quartz singing bowl: almost pure fundamental, 32 s decay, soft attack | -2 | glassy, meditative |
+| `bell` | temple/hand bell: hum ½, prime 1, tierce 1.2, quint 1.5, nominal 2 ... | -1 | clear, bright |
+| `chime` | wind-chime tube: free-free bar modes 1 : 2.76 : 5.40 : 8.93 | 0 | sparkling, short |
+| `sample` | your own one-shot WAV, pitched by resampling | -2 | anything you like |
+
+Each instrument has
+
+* **incidence** (0-1): with the `cr` rhythm the probability that a CR tone
+  event triggers it; with the `free` rhythm its share of `--rate` strikes per
+  minute. Pitches always cycle through random permutations of the CR tones.
+* **level**, **octave** (transposition of the CR pitch - a bowl two octaves
+  below a 6 kHz tinnitus rings at 1.5 kHz, and its partials still populate the
+  tinnitus region; use octave 0 to put the fundamental exactly on the CR tone),
+  **decay**, **brightness**, stereo **spread**,
+* **gusts** (`wind_follow`): how much its strike rate follows the swell of
+  the noise, so chimes ring when the wind blows.
+
+**Evolution** gives every instrument a slow, random *presence* curve (period
+`evolution_period_s`, typically minutes) that scales its incidence and level:
+instruments drift in and out and the track never repeats. Optional:
+`snap_to_scale` snaps the pitches to a pentatonic scale (this moves them off
+the exact CR frequencies), and `tone_level_db` blends the pure aCR tones back
+in underneath the instruments.
+
+**Reverb**: a convolution reverb with a synthetic hall impulse response
+(`mix`, `time_s`, high-frequency `damping`, `predelay_ms`).
+
+**Background noise**: white, pink or brown noise, either full-band, a
+**band** centred on the tinnitus frequency (or any `center_hz`), or a
+**notch** that leaves the tinnitus region empty; width in octaves. Its level
+(`swell_db`) and band centre (`swell_oct`) are animated by slow, never
+repeating modulators around your set point (`swell_period_s`), which gives
+the swelling of waves (brown, band) or wind (pink, drifting centre).
+
+### Presets
+
+| Preset | Description |
+|---|---|
+| `zen` (default) | singing bowls and a crystal bowl over a slow brown-noise ocean swell, chimes in the gusts |
+| `chimes` | wind chimes in gusts of pink-noise wind, a bell now and then |
+| `temple` | sparse temple bells and a bowl in a large hall, quiet notched noise |
+| `ocean` | deep brown-noise waves with rare crystal bowls |
+| `still` | no instruments, only band-shaped noise breathing around the tinnitus frequency |
+
+```bash
+acr generate -t 6000 -d 1h -s zen -o zen.mp3
+acr play -t 6000 -s temple --reverb 0.6 --noise-level -30
+acr play -t 6000 --instruments bowl:0.2:0:-2,chime:0.5:-6:0 --noise pink --noise-band notch --noise-width 1
+acr play -t 6000 -s ocean --rhythm free --rate 12 --evolution 0.9
+acr play -t 6000 --sample my_bowl.wav:440 --instruments crystal:0.1   # your own sample (root pitch 440 Hz)
+```
+
+All soundscape settings live under `"soundscape"` in the JSON preset (see
+`presets/example_soundscape.json`) and in the GUI.
+
+### Using your own sounds (Reason or any DAW)
+
+Export a single hit of your favourite bell or bowl as a mono or stereo WAV
+(16/24/32-bit) and note its pitch. Add it as a `sample` instrument with that
+root pitch (`--sample file.wav:440`, or *Add instrument > sample* in the
+GUI). The engine resamples it to every CR pitch; `decay` < 1 shortens the
+tail, and it goes through the same reverb, panning and evolution as the
+built-in instruments.
+
+### Levels
+
+`-l/--level` is the peak level of a full-level strike (or the loudest classic
+tone) in dBFS; instrument levels and the noise level are relative to it. A
+soft limiter keeps the sum below full scale when many notes overlap. Start
+around -20 dBFS and set your player volume so the sound is soft and
+comfortable.
+
 ## Advanced menu
 
 Running `acr` without arguments opens the easy menu. Option 8 opens the
@@ -168,8 +288,15 @@ pytest
 
 Package layout: `erb.py` (tone placement), `levels.py` (ISO 226 and
 hearing-loss level model), `synth.py` (streaming pattern synthesis),
-`export.py` (WAV / MP3), `player.py` (live playback), `cli.py` and `menu.py`
-(interfaces).
+`instruments.py` (modal bowl / bell / chime models and WAV samples),
+`reverb.py` (synthetic impulse response + partitioned convolution),
+`noise.py` (spectrally shaped noise and slow modulators), `soundscape.py`
+and `soundscape_params.py` (the generative soundscape engine and its
+settings/presets), `export.py` (WAV / MP3), `player.py` (live playback),
+`cli.py`, `menu.py` and `gui.py` (interfaces).
+
+The GUI test runs only when a display is available (e.g. `xvfb-run pytest`
+on Linux).
 
 ## License
 

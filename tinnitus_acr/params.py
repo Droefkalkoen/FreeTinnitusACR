@@ -7,7 +7,9 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from .erb import interpolate_audiogram, HearingLossFn
+from .soundscape_params import SoundscapeParams, preset as soundscape_preset
 
+MODES = ("classic", "soundscape")
 METHODS = ("enclosing", "centered", "original", "custom")
 CHANNEL_MODES = ("stereo", "mono", "left", "right")
 WAVEFORMS = ("sine",)
@@ -92,8 +94,16 @@ class Params:
     mp3_bitrate: int = 192
     fade_s: float = 1.0                  # fade in/out at file start/end
 
+    # ---- musical soundscape mode ----------------------------------------
+    mode: str = "classic"                # classic (pure aCR tones) | soundscape (instruments + noise)
+    soundscape: SoundscapeParams = field(default_factory=SoundscapeParams)
+
     # -------------------------------------------------------------------
     def validate(self) -> None:
+        if self.mode not in MODES:
+            raise ValueError(f"mode must be one of {MODES}")
+        if self.mode == "soundscape":
+            self.soundscape.validate()
         if self.tinnitus_hz <= 0:
             raise ValueError("tinnitus frequency must be positive")
         if self.tinnitus_hz * 1.6 > self.sample_rate / 2:
@@ -155,17 +165,21 @@ class Params:
             "left": {str(k): v for k, v in self.audiogram.left.items()},
             "right": {str(k): v for k, v in self.audiogram.right.items()},
         }
+        d["soundscape"] = self.soundscape.to_dict()
         return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "Params":
         d = dict(d)
         ag = d.pop("audiogram", {}) or {}
+        sc = d.pop("soundscape", None)
         known = {f.name for f in fields(cls)}
         unknown = set(d) - known
         if unknown:
             raise ValueError(f"unknown settings: {sorted(unknown)}")
         p = cls(**d)
+        if sc is not None:
+            p.soundscape = SoundscapeParams.from_dict(sc)
         p.audiogram = Audiogram(
             left={float(k): float(v) for k, v in (ag.get("left") or {}).items()},
             right={float(k): float(v) for k, v in (ag.get("right") or {}).items()},
