@@ -32,7 +32,7 @@ def have_sounddevice() -> bool:
         return False
 
 
-def play_stream(synth: PatternSynth, seconds: Optional[float] = None,
+def play_stream(synth, seconds: Optional[float] = None,
                 stop_event: Optional[threading.Event] = None) -> None:
     """Stream the pattern to the default output device until ``seconds``
     elapse, ``stop_event`` is set, or Ctrl-C."""
@@ -102,7 +102,7 @@ def _system_player_cmd(path: Path) -> Optional[list]:
     return None
 
 
-def play_fallback(synth: PatternSynth, seconds: float) -> None:
+def play_fallback(synth, seconds: float) -> None:
     """Render ``seconds`` of audio to a temp WAV and play it with the OS."""
     tmp = Path(tempfile.mkdtemp(prefix="acr_")) / "acr_preview.wav"
     total = int(seconds * synth.sr)
@@ -125,10 +125,15 @@ def play_fallback(synth: PatternSynth, seconds: float) -> None:
             pass
 
 
-def play(synth: PatternSynth, seconds: Optional[float] = None) -> None:
+def play(synth, seconds: Optional[float] = None,
+         stop_event: Optional[threading.Event] = None) -> None:
+    """Play any synthesizer that offers ``blocks()``, ``sr`` and ``n_channels``."""
+    if hasattr(synth, "prewarm"):
+        synth.prewarm()
     if have_sounddevice():
-        play_stream(synth, seconds)
-    else:
+        play_stream(synth, seconds, stop_event)
+        return
+    if stop_event is None:
         print("sounddevice/PortAudio not available - using system player fallback "
               "(pip install sounddevice for endless live playback).", file=sys.stderr)
-        play_fallback(synth, seconds or 60.0)
+    play_fallback(synth, seconds or 60.0)

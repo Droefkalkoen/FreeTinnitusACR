@@ -14,3 +14,4 @@ jobs:
       - run: pip install -e .[dev]
       - run: pytest -q
       - run: acr generate -t 6000 -d 5s -o smoke.mp3 -q --seed 1 && acr info -t 6000
+      - run: acr generate -t 6000 -d 5s -o zen.mp3 -q --seed 1 --soundscape zen && acr info -t 6000 -s chimes

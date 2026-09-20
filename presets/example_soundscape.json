@@ -1,0 +1,49 @@
+{
+  "tinnitus_hz": 6000.0,
+  "duration_s": 3600.0,
+  "level_dbfs": -14.0,
+  "method": "enclosing",
+  "overlap": 0.0,
+  "tinnitus_overlap": 0.0,
+  "custom_ratios": [],
+  "audiogram": {"left": {}, "right": {}},
+  "cycle_rate_hz": 1.5,
+  "tone_ms": null,
+  "ramp_ms": 10.0,
+  "cycles_on": 3,
+  "cycles_off": 2,
+  "randomize": true,
+  "no_repeat_order": true,
+  "jitter_ms": 0.0,
+  "seed": null,
+  "hl_compensation": 1.0,
+  "equal_loudness": true,
+  "phon": 40.0,
+  "tone_trim_db": [],
+  "sample_rate": 44100,
+  "channels": "stereo",
+  "independent_ears": false,
+  "mp3_bitrate": 192,
+  "fade_s": 3.0,
+  "mode": "soundscape",
+  "soundscape": {
+    "rhythm": "cr",
+    "free_rate_per_min": 24.0,
+    "evolution": 0.7,
+    "evolution_period_s": 180.0,
+    "snap_to_scale": false,
+    "velocity_var_db": 4.0,
+    "tone_level_db": null,
+    "instruments": [
+      {"kind": "bowl",    "enabled": true, "level_db": 0.0,  "incidence": 0.12, "octave": -2, "decay": 1.0, "brightness": 1.0, "spread": 0.8, "wind_follow": 0.0, "sample_path": "", "sample_root_hz": 440.0},
+      {"kind": "crystal", "enabled": true, "level_db": -2.0, "incidence": 0.08, "octave": -2, "decay": 1.0, "brightness": 1.0, "spread": 0.8, "wind_follow": 0.0, "sample_path": "", "sample_root_hz": 440.0},
+      {"kind": "bell",    "enabled": true, "level_db": -4.0, "incidence": 0.05, "octave": -1, "decay": 1.0, "brightness": 1.0, "spread": 0.8, "wind_follow": 0.0, "sample_path": "", "sample_root_hz": 440.0},
+      {"kind": "chime",   "enabled": true, "level_db": -8.0, "incidence": 0.35, "octave": 0,  "decay": 1.0, "brightness": 1.0, "spread": 1.0, "wind_follow": 0.8, "sample_path": "", "sample_root_hz": 440.0}
+    ],
+    "noise": {
+      "color": "brown", "level_db": -14.0, "band": "band", "center_hz": null, "width_oct": 1.5,
+      "notch_depth": 1.0, "swell_db": 6.0, "swell_oct": 0.25, "swell_period_s": 14.0, "stereo_width": 1.0
+    },
+    "reverb": {"mix": 0.35, "time_s": 3.5, "damping": 0.5, "predelay_ms": 20.0}
+  }
+}
