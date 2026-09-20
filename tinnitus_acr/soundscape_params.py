@@ -6,6 +6,7 @@ from typing import Dict, List, Optional
 
 from .instruments import INSTRUMENT_KINDS, INSTRUMENTS
 from .noise import NOISE_COLORS, NOISE_BANDS
+from .scales import SCALES
 
 RHYTHMS = ("cr", "free")
 
@@ -104,7 +105,8 @@ class SoundscapeParams:
     free_rate_per_min: float = 24.0 # strikes per minute at incidence 1 (free rhythm)
     evolution: float = 0.7          # 0..1 how strongly instruments come and go
     evolution_period_s: float = 180.0
-    snap_to_scale: bool = False     # snap instrument pitches to a pentatonic scale
+    scale: str = "none"             # musical scale rooted on the tinnitus tone (none = exact CR pitches)
+    just_intonation: bool = False   # pure ratios instead of equal temperament when a scale is set
     velocity_var_db: float = 4.0    # random level variation per strike
     tone_level_db: Optional[float] = None   # blend in the pure aCR tones (None = off)
     instruments: List[InstrumentParams] = field(default_factory=lambda: [
@@ -127,6 +129,8 @@ class SoundscapeParams:
             raise ValueError("evolution_period_s must be positive")
         if self.velocity_var_db < 0:
             raise ValueError("velocity_var_db must be >= 0")
+        if self.scale not in SCALES:
+            raise ValueError(f"scale must be one of {list(SCALES)}")
         for inst in self.instruments:
             inst.validate()
         self.noise.validate()
@@ -138,6 +142,8 @@ class SoundscapeParams:
     @classmethod
     def from_dict(cls, d: dict) -> "SoundscapeParams":
         d = dict(d or {})
+        if "snap_to_scale" in d:                     # settings written by version 0.2.0
+            d["scale"] = "pentatonic_major" if d.pop("snap_to_scale") else "none"
         known = {f.name for f in fields(cls)}
         unknown = set(d) - known
         if unknown:

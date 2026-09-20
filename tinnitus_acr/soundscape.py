@@ -36,7 +36,8 @@ from typing import Dict, Iterator, List, Optional, Tuple
 import numpy as np
 
 from .erb import plan_tones
-from .instruments import get_instrument, scale_snap
+from .instruments import get_instrument
+from .scales import snap_ratios, describe as describe_scale
 from .noise import SpectralNoise, SlowModulator
 from .params import Params
 from .reverb import synth_impulse_response, PartitionedConvolver
@@ -45,6 +46,7 @@ from .synth import PatternSynth
 BLOCK = 4096
 MAX_VOICES = 160
 N_VARIANTS = 2
+MIN_FUNDAMENTAL_HZ = 80.0   # instrument fundamentals are transposed up until they reach this
 
 
 @dataclass
@@ -136,6 +138,7 @@ class SoundscapeSynth:
                               ratios=p.custom_ratios if p.method == "custom" else None)
             self.plan = plan
             self.pitches = list(plan.frequencies)
+            self._scale_key = None
             pc = copy.deepcopy(p)
             pc.mode = "classic"
             pc.channels = "stereo"
@@ -157,6 +160,11 @@ class SoundscapeSynth:
             self._swell_key = s.noise.swell_period_s
             self.swell_level = SlowModulator(s.noise.swell_period_s, self.seed + 3)
             self.swell_center = SlowModulator(s.noise.swell_period_s * 1.7, self.seed + 4)
+        sk = (s.scale, s.just_intonation)
+        if sk != getattr(self, "_scale_key", None):
+            self._scale_key = sk
+            ratios = [f / p.tinnitus_hz for f in self.pitches]
+            self.scale_ratios = snap_ratios(ratios, s.scale, s.just_intonation)
         if s.evolution_period_s != self._presence_key:
             self._presence_key = s.evolution_period_s
             self._presence = {}
@@ -185,13 +193,29 @@ class SoundscapeSynth:
         pres = _smoothstep(self._presence_mod(i).unipolar(t))
         return 1.0 - s.evolution * (1.0 - pres)
 
+    def scaled_pitch(self, pitch_hz: float) -> float:
+        """CR pitch after snapping to the selected scale (no transposition)."""
+        try:
+            idx = self.pitches.index(pitch_hz)
+            return self.p.tinnitus_hz * self.scale_ratios[idx]
+        except (ValueError, IndexError):
+            return pitch_hz
+
+    def effective_octave(self, i: int) -> int:
+        """The instrument's octave setting, raised (for all its pitches
+        together, so intervals are kept) until the lowest fundamental is at
+        least MIN_FUNDAMENTAL_HZ - matters for low tinnitus frequencies."""
+        ip = self.p.soundscape.instruments[i]
+        octave = ip.octave
+        lowest = min((self.scaled_pitch(f) for f in self.pitches), default=self.p.tinnitus_hz)
+        while lowest * 2.0 ** octave < MIN_FUNDAMENTAL_HZ:
+            octave += 1
+        return octave
+
     def instrument_pitch(self, i: int, pitch_hz: float) -> float:
-        s = self.p.soundscape
-        ip = s.instruments[i]
-        ratio = pitch_hz / self.p.tinnitus_hz
-        if s.snap_to_scale:
-            ratio = scale_snap(ratio)
-        return self.p.tinnitus_hz * ratio * (2.0 ** ip.octave)
+        """Fundamental of instrument ``i`` for CR pitch ``pitch_hz``: scale
+        snapping, then octave transposition."""
+        return self.scaled_pitch(pitch_hz) * (2.0 ** self.effective_octave(i))
 
     def _note(self, i: int, f0: float, variant: int) -> np.ndarray:
         ip = self.p.soundscape.instruments[i]
@@ -406,8 +430,11 @@ class SoundscapeSynth:
                          f"{p.cycles_on} ON / {p.cycles_off} OFF")
         else:
             lines.append(f"Rhythm: free, {s.free_rate_per_min:g} strikes/min at incidence 1")
-        lines.append(f"Evolution: {s.evolution:.2f} over ~{s.evolution_period_s:.0f} s"
-                     + ("   (pitches snapped to pentatonic scale)" if s.snap_to_scale else ""))
+        lines.append(f"Evolution: {s.evolution:.2f} over ~{s.evolution_period_s:.0f} s")
+        lines.append(f"Scale: {describe_scale(s.scale, s.just_intonation)}")
+        if s.scale != "none":
+            lines.append("  pitches -> " + ", ".join(
+                f"{self.scaled_pitch(f):.0f}" for f in self.pitches) + " Hz")
         if s.tone_level_db is not None:
             lines.append(f"Pure aCR tones blended in at {s.tone_level_db:+.1f} dB")
         lines.append("")
@@ -416,7 +443,7 @@ class SoundscapeSynth:
         for i, ip in enumerate(s.instruments, start=1):
             pit = ", ".join(f"{self.instrument_pitch(i - 1, f):.0f}" for f in self.pitches)
             lines.append(f"{i:>2} {ip.kind:<10} {'yes' if ip.enabled else 'no':>3} "
-                         f"{ip.level_db:>+7.1f} {ip.incidence:>6.2f} {ip.octave:>4d} "
+                         f"{ip.level_db:>+7.1f} {ip.incidence:>6.2f} {self.effective_octave(i - 1):>4d} "
                          f"{ip.decay:>5.2f} {ip.brightness:>6.2f} {pit}")
         if not s.instruments:
             lines.append("   (no instruments)")

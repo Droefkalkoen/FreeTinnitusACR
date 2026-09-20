@@ -21,6 +21,7 @@ from .params import Params, Audiogram, parse_audiogram, METHODS, CHANNEL_MODES
 from .soundscape_params import PRESET_DESCRIPTIONS, RHYTHMS, preset as soundscape_preset
 from .instruments import INSTRUMENT_KINDS
 from .noise import NOISE_COLORS, NOISE_BANDS
+from .scales import SCALES
 
 
 # ---------------------------------------------------------------------------
@@ -134,8 +135,11 @@ def add_common_args(ap: argparse.ArgumentParser, need_duration: bool = True) -> 
                     help="how strongly instruments come and go over time (default 0.7)")
     sc.add_argument("--evolution-period", type=float, metavar="S",
                     help="typical time in seconds of the coming and going (default 180)")
-    sc.add_argument("--snap-scale", action="store_true",
-                    help="snap instrument pitches to a pentatonic scale")
+    sc.add_argument("--scale", choices=list(SCALES), metavar="NAME",
+                    help="snap instrument pitches to a musical scale rooted on the tinnitus tone: "
+                         + ", ".join(SCALES) + " (default none = exact CR frequencies)")
+    sc.add_argument("--just", action="store_true",
+                    help="just intonation (pure ratios) instead of equal temperament for --scale")
     sc.add_argument("--tone-blend", type=float, metavar="DB",
                     help="blend in the pure aCR tones at this relative level (e.g. -12)")
     sc.add_argument("--instruments", metavar="KIND[:INCIDENCE[:LEVEL_DB[:OCTAVE]]],..",
@@ -230,8 +234,10 @@ def apply_soundscape_args(p: Params, args: argparse.Namespace) -> None:
         v = getattr(args, arg, None)
         if v is not None:
             setattr(s, attr, v)
-    if getattr(args, "snap_scale", False):
-        s.snap_to_scale = True
+    if getattr(args, "scale", None):
+        s.scale = args.scale
+    if getattr(args, "just", False):
+        s.just_intonation = True
     if getattr(args, "instruments", None):
         s.instruments = parse_instruments(args.instruments)
     if getattr(args, "sample", None):
@@ -253,7 +259,7 @@ def apply_soundscape_args(p: Params, args: argparse.Namespace) -> None:
         if v is not None:
             setattr(s.reverb, attr, v)
     if any(getattr(args, a, None) is not None for a in list(simple) + list(noise) + list(rev)
-           + ["instruments", "sample"]) or getattr(args, "snap_scale", False):
+           + ["instruments", "sample", "scale"]) or getattr(args, "just", False):
         p.mode = "soundscape"
 
 

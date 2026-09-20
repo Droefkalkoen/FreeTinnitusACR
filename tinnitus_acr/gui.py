@@ -21,6 +21,7 @@ from .soundscape_params import (InstrumentParams, PRESETS, PRESET_DESCRIPTIONS, 
                                 preset as soundscape_preset)
 from .instruments import INSTRUMENT_KINDS
 from .noise import NOISE_COLORS, NOISE_BANDS
+from .scales import SCALES
 from .cli import parse_duration, format_duration, default_filename, generate
 
 DISCLAIMER = ("Not a medical device and not medical advice. Keep the volume low and "
@@ -284,8 +285,10 @@ class App:
                     lambda v: setattr(s, "evolution_period_s", v), "{:.0f}")
         self._scale(rh, 4, "Strike level variation (dB)", 0, 12, lambda: s.velocity_var_db,
                     lambda v: setattr(s, "velocity_var_db", v), "{:.1f}")
-        self._check(rh, 5, "Snap pitches to a pentatonic scale", lambda: s.snap_to_scale,
-                    lambda v: setattr(s, "snap_to_scale", v))
+        self._combo(rh, 5, "Scale (root = tinnitus tone)", list(SCALES), lambda: s.scale,
+                    lambda v: setattr(s, "scale", v), width=16)
+        self._check(rh, 5, "just intonation", lambda: s.just_intonation,
+                    lambda v: setattr(s, "just_intonation", v), col=2)
         self.blend_var = tk.BooleanVar(value=s.tone_level_db is not None)
         ttk.Checkbutton(rh, text="Blend in the pure aCR tones", variable=self.blend_var,
                         command=self._apply_blend).grid(row=6, column=0, columnspan=2, sticky="w", padx=4)

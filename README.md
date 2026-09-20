@@ -172,10 +172,34 @@ Each instrument has
 
 **Evolution** gives every instrument a slow, random *presence* curve (period
 `evolution_period_s`, typically minutes) that scales its incidence and level:
-instruments drift in and out and the track never repeats. Optional:
-`snap_to_scale` snaps the pitches to a pentatonic scale (this moves them off
-the exact CR frequencies), and `tone_level_db` blends the pure aCR tones back
-in underneath the instruments.
+instruments drift in and out and the track never repeats. `tone_level_db`
+blends the pure aCR tones back in underneath the instruments.
+
+### Musical scales
+
+By default the instruments play the exact ERB-spaced CR frequencies. With
+`--scale` (GUI: *Scale*) every CR pitch is moved to the nearest note of a
+scale whose **root is the tinnitus tone**; tones that would collide are
+spread to neighbouring degrees so there are always as many distinct pitches
+as CR tones. This moves the pitches a little off the exact CR frequencies
+(usually well under a semitone) in exchange for a consonant, style-specific
+sound.
+
+| Group | Scales |
+|---|---|
+| western | `major`, `minor`, `dorian`, `phrygian`, `lydian`, `mixolydian`, `harmonic_minor` |
+| pentatonic | `pentatonic_major`, `pentatonic_minor` |
+| eastern | `hirajoshi`, `in_sen`, `yo`, `ryukyu` (Japanese), `chinese_gong`, `raga_bhairav`, `raga_yaman` (Indian), `hijaz`, `bayati` (Arabic) |
+| other | `chromatic`, `whole_tone`, `fifths`, `octaves`, `none` (exact CR) |
+
+`--just` (GUI: *just intonation*) uses pure frequency ratios (3/2, 5/4, ...)
+instead of equal temperament, which makes long ringing bowls beat less
+against each other. `acr info -t 6000 -s --scale dorian --just` prints the
+resulting pitches.
+
+For low tinnitus frequencies the octave setting of an instrument is raised
+automatically, for all its pitches together, so that no fundamental falls
+below 80 Hz.
 
 **Reverb**: a convolution reverb with a synthetic hall impulse response
 (`mix`, `time_s`, high-frequency `damping`, `predelay_ms`).
@@ -202,6 +226,7 @@ acr generate -t 6000 -d 1h -s zen -o zen.mp3
 acr play -t 6000 -s temple --reverb 0.6 --noise-level -30
 acr play -t 6000 --instruments bowl:0.2:0:-2,chime:0.5:-6:0 --noise pink --noise-band notch --noise-width 1
 acr play -t 6000 -s ocean --rhythm free --rate 12 --evolution 0.9
+acr play -t 6000 -s temple --scale hirajoshi --just              # Japanese scale, pure ratios
 acr play -t 6000 --sample my_bowl.wav:440 --instruments crystal:0.1   # your own sample (root pitch 440 Hz)
 ```
 
@@ -289,6 +314,7 @@ pytest
 Package layout: `erb.py` (tone placement), `levels.py` (ISO 226 and
 hearing-loss level model), `synth.py` (streaming pattern synthesis),
 `instruments.py` (modal bowl / bell / chime models and WAV samples),
+`scales.py` (musical scales rooted on the tinnitus tone),
 `reverb.py` (synthetic impulse response + partitioned convolution),
 `noise.py` (spectrally shaped noise and slow modulators), `soundscape.py`
 and `soundscape_params.py` (the generative soundscape engine and its

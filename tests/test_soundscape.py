@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 from tinnitus_acr.params import Params
-from tinnitus_acr.instruments import (INSTRUMENTS, SampleInstrument, get_instrument, scale_snap,
-                                      load_wav_mono)
+from tinnitus_acr.instruments import INSTRUMENTS, SampleInstrument, get_instrument, load_wav_mono
+from tinnitus_acr.scales import SCALES, snap_ratio, snap_ratios, degree_ratio, describe
 from tinnitus_acr.reverb import synth_impulse_response, PartitionedConvolver
 from tinnitus_acr.noise import SpectralNoise, SlowModulator, band_shape
 from tinnitus_acr.soundscape_params import (SoundscapeParams, InstrumentParams, NoiseParams,
@@ -98,11 +98,25 @@ def test_sample_instrument(tmp_path: Path):
         get_instrument("banjo")
 
 
-def test_scale_snap():
-    assert scale_snap(1.0) == pytest.approx(1.0)
-    assert scale_snap(2.0) == pytest.approx(2.0)
-    assert scale_snap(1.49) == pytest.approx(2 ** (7 / 12))     # fifth
-    assert scale_snap(0.51) == pytest.approx(0.5)
+def test_scales():
+    assert snap_ratio(1.0, "pentatonic_major") == pytest.approx(1.0)
+    assert snap_ratio(2.0, "pentatonic_major") == pytest.approx(2.0)
+    assert snap_ratio(1.49, "pentatonic_major") == pytest.approx(2 ** (7 / 12))     # fifth
+    assert snap_ratio(0.51, "major") == pytest.approx(0.5)
+    assert snap_ratio(1.49, "major", just=True) == pytest.approx(1.5)
+    assert snap_ratio(1.22, "dorian") == pytest.approx(2 ** (3 / 12))              # minor third
+    assert snap_ratio(1.26, "major") == pytest.approx(2 ** (4 / 12))               # major third
+    # collisions are spread to neighbouring degrees, order and count are kept
+    r = snap_ratios([0.79, 0.81, 1.19, 1.21], "hirajoshi")
+    assert len(set(r)) == 4 and r == sorted(r)
+    assert snap_ratios([0.8, 1.25], "none") == [0.8, 1.25]
+    for name in SCALES:
+        rs = snap_ratios([0.672, 0.813, 1.243, 1.551], name, just=(name == "minor"))
+        assert len(rs) == 4 and rs == sorted(rs)
+        assert "root" in describe(name) or name == "none"
+    assert degree_ratio(12) == 2.0 and degree_ratio(-12, just=True) == 0.5
+    with pytest.raises(ValueError):
+        snap_ratios([1.0], "klingon")
 
 
 # ---------------------------------------------------------------------------
@@ -264,10 +278,29 @@ def test_live_parameter_changes_are_picked_up():
     assert s.pitches != old
     assert s.conv is not None and s.conv.n_part < 20
     assert s.instrument_pitch(0, s.pitches[0]) == pytest.approx(s.pitches[0] / 4)
-    p.soundscape.snap_to_scale = True
+    p.soundscape.scale = "pentatonic_major"
+    s._render_block()
     f = s.instrument_pitch(0, s.pitches[2])
     cents = 1200 * math.log2(f / (4000 / 4))
     assert abs(cents % 100) < 1e-6
+    assert "pentatonic_major" in s.summary()
+    # old settings files with snap_to_scale still load
+    d = p.to_dict()
+    d["soundscape"].pop("scale")
+    d["soundscape"]["snap_to_scale"] = True
+    assert Params.from_dict(d).soundscape.scale == "pentatonic_major"
+
+
+def test_low_tinnitus_keeps_fundamentals_audible():
+    p = _params(tinnitus_hz=300)
+    s = SoundscapeSynth(p)
+    for i in range(len(p.soundscape.instruments)):
+        fs = [s.instrument_pitch(i, f) for f in s.pitches]
+        assert min(fs) >= 80.0 and fs == sorted(fs) and len(set(fs)) == 4
+        # intervals are those of the CR pitches (same octave shift for all)
+        assert fs[1] / fs[0] == pytest.approx(s.pitches[1] / s.pitches[0])
+    audio = np.concatenate(list(s.blocks(2.0)))
+    assert not np.isnan(audio).any() and np.abs(audio).max() > 0.01
 
 
 def test_tone_blend_and_noise_only():
