@@ -344,6 +344,19 @@ def test_presets_render(name):
         preset("nope")
 
 
+@pytest.mark.parametrize("name", list(PRESETS))
+@pytest.mark.parametrize("tinnitus_hz", [500, 2000, 6000, 10000])
+def test_preset_scales_stay_near_cr_pitches(name, tinnitus_hz):
+    # a scale may move a CR pitch by less than a whole tone, but never onto the tinnitus tone
+    p = _params(tinnitus_hz=tinnitus_hz)
+    p.soundscape = preset(name)
+    s = SoundscapeSynth(p)
+    for f in s.pitches:
+        g = s.scaled_pitch(f)
+        assert abs(1200 * math.log2(g / f)) < 200
+        assert abs(1200 * math.log2(g / tinnitus_hz)) > 50
+
+
 def test_soundscape_validation():
     p = _params()
     p.soundscape.instruments[0].incidence = 2.0
