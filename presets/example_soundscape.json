@@ -31,7 +31,7 @@
     "free_rate_per_min": 24.0,
     "evolution": 0.7,
     "evolution_period_s": 180.0,
-    "snap_to_scale": false,
+    "scale": "none",
     "velocity_var_db": 4.0,
     "tone_level_db": null,
     "instruments": [
