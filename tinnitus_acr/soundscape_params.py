@@ -176,9 +176,10 @@ def _preset_zen() -> SoundscapeParams:
 
 
 def _preset_chimes() -> SoundscapeParams:
-    """Wind chimes in gusts of wind, with a bell now and then."""
+    """Pentatonic wind chimes in gusts of wind, with a bell now and then."""
     return SoundscapeParams(
         rhythm="cr",
+        scale="pentatonic_minor",           # real wind chimes are tuned pentatonic
         evolution=0.5, evolution_period_s=120.0,
         instruments=[
             InstrumentParams.for_kind("chime", incidence=0.7, level_db=0.0, wind_follow=1.0, spread=1.0),
@@ -232,11 +233,80 @@ def _preset_still() -> SoundscapeParams:
     )
 
 
+def _preset_protocol() -> SoundscapeParams:
+    """Closest to the clinical protocol: soft pure aCR tones under a crystal bowl."""
+    return SoundscapeParams(
+        rhythm="cr",
+        evolution=0.3, evolution_period_s=240.0,
+        velocity_var_db=2.0,
+        tone_level_db=-10.0,
+        instruments=[
+            InstrumentParams.for_kind("crystal", incidence=0.15, level_db=0.0, octave=-1, spread=0.5),
+        ],
+        noise=NoiseParams(color="pink", level_db=-26.0, band="band", width_oct=2.0,
+                          swell_db=2.0, swell_oct=0.0, swell_period_s=20.0),
+        reverb=ReverbParams(mix=0.15, time_s=2.0, damping=0.6),
+    )
+
+
+def _preset_japan() -> SoundscapeParams:
+    """Bells and wind chimes on the Japanese in-sen scale, in gusts of pink-noise wind."""
+    return SoundscapeParams(
+        rhythm="cr",
+        scale="in_sen", just_intonation=True,
+        evolution=0.6, evolution_period_s=150.0,
+        instruments=[
+            InstrumentParams.for_kind("bell", incidence=0.12, level_db=0.0),
+            InstrumentParams.for_kind("chime", incidence=0.4, level_db=-6.0, wind_follow=0.9, spread=1.0),
+            InstrumentParams.for_kind("crystal", incidence=0.05, level_db=-4.0),
+        ],
+        noise=NoiseParams(color="pink", level_db=-20.0, band="band", width_oct=2.0,
+                          swell_db=7.0, swell_oct=0.4, swell_period_s=10.0),
+        reverb=ReverbParams(mix=0.4, time_s=4.0, damping=0.5, predelay_ms=25.0),
+    )
+
+
+def _preset_raga() -> SoundscapeParams:
+    """Singing bowls on raga yaman over a slow, deep brown-noise drone."""
+    return SoundscapeParams(
+        rhythm="cr",
+        scale="raga_yaman", just_intonation=True,
+        evolution=0.7, evolution_period_s=240.0,
+        instruments=[
+            InstrumentParams.for_kind("bowl", incidence=0.15, level_db=0.0),
+            InstrumentParams.for_kind("bowl", incidence=0.06, level_db=-4.0, octave=-3),
+            InstrumentParams.for_kind("crystal", incidence=0.06, level_db=-3.0),
+        ],
+        noise=NoiseParams(color="brown", level_db=-18.0, band="band", width_oct=2.0,
+                          swell_db=3.0, swell_oct=0.1, swell_period_s=25.0),
+        reverb=ReverbParams(mix=0.45, time_s=5.0, damping=0.5, predelay_ms=25.0),
+    )
+
+
+def _preset_night() -> SoundscapeParams:
+    """Very sparse and calm for long listening or falling asleep: a deep bowl over soft brown noise."""
+    return SoundscapeParams(
+        rhythm="cr",
+        evolution=0.5, evolution_period_s=300.0,
+        velocity_var_db=2.0,
+        instruments=[
+            InstrumentParams.for_kind("bowl", incidence=0.06, level_db=0.0, octave=-3, brightness=0.6),
+        ],
+        noise=NoiseParams(color="brown", level_db=-16.0, band="band", width_oct=3.0,
+                          swell_db=2.0, swell_oct=0.05, swell_period_s=30.0),
+        reverb=ReverbParams(mix=0.4, time_s=5.0, damping=0.7),
+    )
+
+
 PRESETS: Dict[str, callable] = {
     "zen": _preset_zen,
+    "protocol": _preset_protocol,
     "chimes": _preset_chimes,
+    "japan": _preset_japan,
+    "raga": _preset_raga,
     "temple": _preset_temple,
     "ocean": _preset_ocean,
+    "night": _preset_night,
     "still": _preset_still,
 }
 

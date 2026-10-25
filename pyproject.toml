@@ -11,6 +11,10 @@ requires-python = ">=3.9"
 license = { text = "MIT" }
 dependencies = ["numpy>=1.20", "lameenc>=1.4"]
 
+[project.urls]
+Homepage = "https://github.com/Droefkalkoen/FreeTinnitusACR"
+Issues = "https://github.com/Droefkalkoen/FreeTinnitusACR/issues"
+
 [project.optional-dependencies]
 play = ["sounddevice>=0.4"]
 dev = ["pytest"]

@@ -32,6 +32,7 @@
     "evolution": 0.7,
     "evolution_period_s": 180.0,
     "scale": "none",
+    "just_intonation": false,
     "velocity_var_db": 4.0,
     "tone_level_db": null,
     "instruments": [

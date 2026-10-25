@@ -181,9 +181,17 @@ By default the instruments play the exact ERB-spaced CR frequencies. With
 `--scale` (GUI: *Scale*) every CR pitch is moved to the nearest note of a
 scale whose **root is the tinnitus tone**; tones that would collide are
 spread to neighbouring degrees so there are always as many distinct pitches
-as CR tones. This moves the pitches a little off the exact CR frequencies
-(usually well under a semitone) in exchange for a consonant, style-specific
-sound.
+as CR tones. This moves the pitches off the exact CR frequencies (up to about a
+semitone for seven-note scales, up to a whole tone for five-note scales) in
+exchange for a consonant, style-specific sound.
+
+Because the root is the tinnitus tone, some scales pull a CR tone *onto* the
+tinnitus frequency, which the default `enclosing` spacing deliberately
+avoids: `pentatonic_major`, `hirajoshi`, `yo`, `ryukyu` and `chinese_gong`
+do so for many tinnitus frequencies, `fifths` and `octaves` always. The
+seven-note scales and `whole_tone` never do; `pentatonic_minor` and `in_sen`
+only at extreme settings (very high tinnitus and wide overlap).
+`acr info -t <freq> -s --scale <name>` shows the resulting pitches.
 
 | Group | Scales |
 |---|---|
@@ -213,20 +221,30 @@ the swelling of waves (brown, band) or wind (pink, drifting centre).
 
 ### Presets
 
-| Preset | Description |
-|---|---|
-| `zen` (default) | singing bowls and a crystal bowl over a slow brown-noise ocean swell, chimes in the gusts |
-| `chimes` | wind chimes in gusts of pink-noise wind, a bell now and then |
-| `temple` | sparse temple bells and a bowl in a large hall, quiet notched noise |
-| `ocean` | deep brown-noise waves with rare crystal bowls |
-| `still` | no instruments, only band-shaped noise breathing around the tinnitus frequency |
+| Preset | Rhythm | Scale | Description |
+|---|---|---|---|
+| `zen` (default) | aCR | exact | singing bowls and a crystal bowl over a slow brown-noise ocean swell, chimes in the gusts |
+| `protocol` | aCR | exact | closest to the clinical protocol: soft pure aCR tones under a crystal bowl, little reverb |
+| `chimes` | aCR | `pentatonic_minor` | wind chimes in gusts of pink-noise wind, a bell now and then |
+| `japan` | aCR | `in_sen`, just | bells and wind chimes in gusts of wind |
+| `raga` | aCR | `raga_yaman`, just | singing bowls over a slow, deep brown-noise drone |
+| `temple` | free | exact | sparse temple bells and a bowl in a large hall, quiet notched noise |
+| `ocean` | free | exact | deep brown-noise waves with rare crystal bowls |
+| `night` | aCR | exact | very sparse and calm for long listening or sleep: one deep bowl over soft brown noise |
+| `still` | - | - | no instruments, only band-shaped noise breathing around the tinnitus frequency |
+
+Presets with the **aCR** rhythm keep the timing of the therapy (1.5 Hz,
+3 cycles ON / 2 OFF). With the **free** rhythm the instruments strike at
+random moments: a pleasant soundscape on the CR pitches, but no longer
+coordinated reset stimulation. For long sessions, combine `night` with a
+long fade (`--fade 30`).
 
 ```bash
 acr generate -t 6000 -d 1h -s zen -o zen.mp3
 acr play -t 6000 -s temple --reverb 0.6 --noise-level -30
 acr play -t 6000 --instruments bowl:0.2:0:-2,chime:0.5:-6:0 --noise pink --noise-band notch --noise-width 1
 acr play -t 6000 -s ocean --rhythm free --rate 12 --evolution 0.9
-acr play -t 6000 -s temple --scale hirajoshi --just              # Japanese scale, pure ratios
+acr play -t 6000 -s temple --scale in_sen --just                 # Japanese scale, pure ratios
 acr play -t 6000 --sample my_bowl.wav:440 --instruments crystal:0.1   # your own sample (root pitch 440 Hz)
 ```
 
