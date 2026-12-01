@@ -14,7 +14,7 @@ of any length, using the perceptually relevant, ERB-based tone spacing from
 > tinnitus, get a proper audiogram and pitch match, and keep the volume low.
 > Stop if the sounds are unpleasant or your tinnitus gets worse.
 
-Two modes share the same CR tone plan:
+Two modes with the same CR tone plan:
 
 * **Classic aCR** - the pure-tone protocol of the clinical studies.
 * **Musical soundscape** - the same CR pitches played by singing bowls,
