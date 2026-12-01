@@ -7,7 +7,7 @@ name = "tinnitus-acr"
 version = "0.2.0"
 description = "Acoustic coordinated reset (aCR) tinnitus pattern generator with ERB-based tone spacing (Tass et al. 2019), a musical soundscape mode and a GUI"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = ["numpy>=1.20", "lameenc>=1.4"]
 
